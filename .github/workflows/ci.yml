@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dev tools
+        run: pip install -e ".[dev]"
+      - name: Build and test C (ASan + UBSan)
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          cmake -B build-asan -DENABLE_SANITIZERS=ON -DBUILD_TESTING=ON
+          cmake --build build-asan
+          ctest --test-dir build-asan --output-on-failure
+          for f in examples/*.luac; do
+            ./build-asan/luac_diag "$f" > /dev/null
+            ./build-asan/luac_decomp "$f" -o /tmp/asan_out.lua -q --dump-unvisited
+          done
+      - name: Build release binaries
+        env:
+          CC: ${{ matrix.cc }}
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Lint and test Python
+        run: |
+          ruff check .
+          ruff format --check .
+          pytest -q
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dev tools
+        run: pip install -e ".[dev]"
+      - name: Configure and build with CMake
+        run: |
+          cmake -B build -DBUILD_TESTING=ON
+          cmake --build build --config Release
+          ctest --test-dir build -C Release --output-on-failure
+      - name: Lint and test Python
+        run: |
+          ruff check .
+          ruff format --check .
+          pytest -q

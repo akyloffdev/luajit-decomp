@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            asset: luajit-decomp-windows-x64.zip
+          - os: ubuntu-latest
+            asset: luajit-decomp-linux-x64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Windows
+        if: runner.os == 'Windows'
+        run: |
+          cmake -B build -DCMAKE_POLICY_DEFAULT_CMP0091=NEW -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DBUILD_TESTING=ON
+          cmake --build build --config Release
+          ctest --test-dir build -C Release --output-on-failure
+          Compress-Archive -Path build\Release\luac_decomp.exe, build\Release\luac_diag.exe, README.md, LICENSE -DestinationPath ${{ matrix.asset }}
+
+      - name: Build Linux
+        if: runner.os == 'Linux'
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+          tar -czf ${{ matrix.asset }} -C build luac_decomp luac_diag -C .. README.md LICENSE
+
+      - name: Upload to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.asset }}

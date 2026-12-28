@@ -36,11 +36,12 @@ enum CommonConst {
     LUAC_HEX_ROW_WIDTH = 16,
     LUAC_STR_ESCAPE_LIMIT = 120,
     LUAC_NAME_MAX = 48,
-    DECOMP_NONE_ID = 0xFFFFFFFFu,
     DECOMP_MAX_REGS = 256,
     DECOMP_REGSET_WORDS = 4,
     DECOMP_MAX_PROTO_DEPTH = 128
 };
+
+#define DECOMP_NONE_ID ((uint32_t)0xFFFFFFFFu)
 
 typedef struct RegSet {
     uint64_t w[DECOMP_REGSET_WORDS];
